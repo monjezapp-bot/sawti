@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private TextView status, log;
     private EditText input;
     private ProgressBar bar;
-    private Button btnAcc, btnMic, btnModel, btnTest, btnRun, btnLlm, btnKey, btnLog, btnEngine;
+    private Button btnAcc, btnMic, btnModel, btnTest, btnRun, btnLlm, btnKey, btnLog, btnEngine, btnListen;
     private static final int REQ_LLM = 4242;
     private static final int REQ_AR_ZIP = 4343;
     private static final StringBuilder LOG = new StringBuilder();
@@ -60,6 +60,10 @@ public class MainActivity extends Activity {
         btnKey = (Button) findViewById(R.id.btnKey);
         btnKey.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { askKey(); }
+        });
+        btnListen = (Button) findViewById(R.id.btnListen);
+        btnListen.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleListen(); }
         });
         btnEngine = (Button) findViewById(R.id.btnEngine);
         btnEngine.setOnClickListener(new View.OnClickListener() {
@@ -100,6 +104,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        autoStartListening();
         refresh();
         if (log != null) log.setText(LOG.toString());
     }
@@ -129,6 +134,7 @@ public class MainActivity extends Activity {
                 ? "✔ موديل التفكير مستورد"
                 : "✘ موديل التفكير مش مستورد — اضغط ٤ (الأوامر العادية شغالة من غيره)").append("\n");
         sb.append(Cloud.hasKey(this) ? "✔ مفتاح السحابة محفوظ" : "• السحابة مش مفعّلة (اختياري)").append("\n");
+        sb.append(ListenService.isRunning() ? "✔ السماع الدايم شغال (قول «يا تيكو»)" : "✘ السماع الدايم مقفول").append("\n");
         if (importNote != null && !importNote.isEmpty()) {
             sb.append("\n").append(importNote);
         }
@@ -524,5 +530,43 @@ public class MainActivity extends Activity {
                 });
             }
         }, "teko-ar-download").start();
+    }
+
+    // ---------- always-on listening ----------
+
+    private boolean listenWanted() {
+        return Cloud.prefs(this).getBoolean("listen_on", true);
+    }
+
+    private void toggleListen() {
+        boolean on = !listenWanted();
+        Cloud.prefs(this).edit().putBoolean("listen_on", on).apply();
+        if (on) {
+            autoStartListening();
+        } else {
+            ListenService.stop(this);
+        }
+        refresh();
+    }
+
+    /** Keeps the listener alive without asking the owner to redo anything. */
+    private void autoStartListening() {
+        try {
+            boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            if (!mic || !ModelHolder.onDisk(this) || !listenWanted()) {
+                if (ListenService.isRunning()) ListenService.stop(this);
+                return;
+            }
+            if (!ListenService.isRunning()) {
+                ListenService.start(this);
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            log("تشغيل السماع الدايم فشل: " + t.getClass().getSimpleName());
+        }
     }
 }
