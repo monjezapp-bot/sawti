@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.main);
         status = (TextView) findViewById(R.id.status);
+        // show what we already know before any live check, so the screen is never blank
+        String cached = History.cachedStatus(this);
+        if (!cached.isEmpty()) status.setText(cached);
         log = (TextView) findViewById(R.id.log);
         input = (EditText) findViewById(R.id.input);
         bar = (ProgressBar) findViewById(R.id.bar);
@@ -147,12 +150,22 @@ public class MainActivity extends Activity {
         if (importNote != null && !importNote.isEmpty()) {
             sb.append("\n").append(importNote);
         }
+        History.Entry lastCmd = History.last(this);
+        if (lastCmd != null) {
+            sb.append("\n").append(lastCmd.ok ? "آخر أمر: " : "آخر محاولة فشلت: ")
+              .append(lastCmd.said).append(" — ").append(lastCmd.time)
+              .append("\n").append(lastCmd.result);
+        }
         status.setText(sb.toString());
+        History.saveStatus(this, sb.toString());
         btnAcc.setEnabled(!a);
         btnMic.setEnabled(!mic);
         btnModel.setEnabled(!arOnDisk);
         btnTest.setEnabled(mic && model);
-        if (log != null) log.setText(LOG.toString());
+        if (log != null) {
+            String hist = History.asText(this, 12);
+            log.setText(hist.isEmpty() ? LOG.toString() : hist + "\n" + LOG.toString());
+        }
     }
 
     @Override

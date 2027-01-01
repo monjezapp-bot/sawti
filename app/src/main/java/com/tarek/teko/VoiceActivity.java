@@ -135,12 +135,8 @@ public class VoiceActivity extends Activity implements RecognitionListener {
         if (done) return;
         done = true;
         release();
-        VoiceService svc = VoiceService.get();
         String res;
-        if (svc == null) {
-            res = Runner.run(VoiceActivity.this, said);
-            hint.setText(res);
-        } else {
+        {
             // the model may take many seconds: keep this card open and show the answer here
             VoiceService.setSink(new VoiceService.ResultSink() {
                 @Override public void onResult(final String text) {
@@ -154,7 +150,7 @@ public class VoiceActivity extends Activity implements RecognitionListener {
                     });
                 }
             });
-            res = svc.run(said);
+            res = Runner.run(VoiceActivity.this, said);
             hint.setText(res);
         }
         if (res != null && res.startsWith("بفكر")) {

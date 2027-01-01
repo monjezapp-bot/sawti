@@ -573,6 +573,7 @@ public class VoiceService extends AccessibilityService {
                 say(r);
                 toast(r);
                 try { MainActivity.log("قال: " + cleaned + "  ←  " + r); } catch (Throwable t) { }
+                try { History.add(VoiceService.this, cleaned, r); } catch (Throwable t) { }
                 final ResultSink s = sink;
                 sink = null;
                 if (s != null) {

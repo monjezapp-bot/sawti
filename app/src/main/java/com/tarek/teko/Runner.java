@@ -12,13 +12,18 @@ final class Runner {
     }
 
     static String run(Context c, String spoken) {
+        String result;
         VoiceService svc = VoiceService.get();
         if (svc != null) {
-            return svc.run(spoken);
+            result = svc.run(spoken);
+        } else {
+            Cmd cmd = Cmd.parse(spoken);
+            String direct = Direct.run(c, cmd);
+            result = direct != null ? direct : "خدمة التحكم محتاجة تفعيل مرة واحدة عشان الأمر ده.";
         }
-        Cmd cmd = Cmd.parse(spoken);
-        String direct = Direct.run(c, cmd);
-        if (direct != null) return direct;
-        return "خدمة التحكم محتاجة تفعيل مرة واحدة عشان الأمر ده.";
+        if (result == null || !result.startsWith("بفكر")) {
+            History.add(c, spoken, result);
+        }
+        return result;
     }
 }
