@@ -98,10 +98,13 @@ public class VoiceService extends AccessibilityService {
     }
 
     public void say(String s) {
-        if (s == null || s.isEmpty()) return;
-        try {
-            if (ttsReady && tts != null) tts.speak(s, TextToSpeech.QUEUE_FLUSH, null, "sawti");
-        } catch (Throwable t) { }
+        // Policy: written only. Speech is for emergencies, see sayUrgent().
+        TtsGemini.maybeSpeak(getApplicationContext(), s, TtsPolicy.Kind.NORMAL);
+    }
+
+    /** Emergency replies only — the kinds listed in TtsPolicy.maySpeak(). */
+    public void sayUrgent(String s, TtsPolicy.Kind kind) {
+        TtsGemini.maybeSpeak(getApplicationContext(), s, kind);
     }
 
     // ---------- Floating button ----------
