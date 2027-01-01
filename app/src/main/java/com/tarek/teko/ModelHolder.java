@@ -40,14 +40,33 @@ public class ModelHolder {
         return m.isEmpty() ? "سبب غير معروف" : m;
     }
 
-    /** Where an unpacked Arabic model lives. */
+    /** Every place an unpacked Arabic model may live, newest scheme first. */
+    public static File[] candidates(Context c) {
+        java.util.List<File> out = new java.util.ArrayList<File>();
+        out.add(new File(c.getFilesDir(), "model-ar"));                 // our own downloader
+        File ext = c.getExternalFilesDir(null);
+        if (ext != null) {
+            out.add(new File(ext, "model"));                            // Vosk StorageService target
+            out.add(new File(ext, "model-ar"));
+        }
+        out.add(c.getDir("model", Context.MODE_PRIVATE));               // older Vosk layout
+        return out.toArray(new File[0]);
+    }
+
+    /** The folder to use: the first one that already holds a model, else the download target. */
     public static File dir(Context c) {
+        for (File f : candidates(c)) {
+            if (new File(f, "uuid").isFile()) return f;
+        }
         return new File(c.getFilesDir(), "model-ar");
     }
 
-    /** True when a complete model is already unpacked on disk. */
+    /** True when a complete model is already unpacked anywhere on the phone. */
     public static boolean onDisk(Context c) {
-        return new File(dir(c), "uuid").isFile();
+        for (File f : candidates(c)) {
+            if (new File(f, "uuid").isFile()) return true;
+        }
+        return false;
     }
 
     /** True when this build carries the model inside its assets. */

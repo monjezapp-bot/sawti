@@ -105,6 +105,8 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         autoStartListening();
+        afterUpdate();
+        autoFetchModel();
         refresh();
         if (log != null) log.setText(LOG.toString());
     }
@@ -512,6 +514,7 @@ public class MainActivity extends Activity {
                             public void run() {
                                 bar.setVisibility(View.GONE);
                                 btnModel.setEnabled(true);
+                                fetching = false;
                                 status.setText("الموديل العربي اتحط. جربه دلوقتي.");
                                 prepModel();
                             }
@@ -522,6 +525,7 @@ public class MainActivity extends Activity {
                             public void run() {
                                 bar.setVisibility(View.GONE);
                                 btnModel.setEnabled(true);
+                                fetching = false;
                                 btnModel.setText("٣) نزّل الموديل العربي");
                                 status.setText("تنزيل الموديل فشل: " + msg);
                             }
@@ -543,6 +547,8 @@ public class MainActivity extends Activity {
         Cloud.prefs(this).edit().putBoolean("listen_on", on).apply();
         if (on) {
             autoStartListening();
+        afterUpdate();
+        autoFetchModel();
         } else {
             ListenService.stop(this);
         }
@@ -568,5 +574,42 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             log("تشغيل السماع الدايم فشل: " + t.getClass().getSimpleName());
         }
+    }
+
+    // ---------- zero-setup after updates ----------
+
+    private int versionCodeNow() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Android turns the accessibility service off when an app is updated: reopen its page once. */
+    private void afterUpdate() {
+        int v = versionCodeNow();
+        int last = Cloud.prefs(this).getInt("last_version", 0);
+        if (v == last) return;
+        Cloud.prefs(this).edit().putInt("last_version", v).apply();
+        if (!accOn()) {
+            try {
+                status.setText("التحديث قفل خدمة التحكم عند أندرويد. هفتحلك صفحتها، فعّلها مرة واحدة بس.");
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** Pulls the Arabic model without waiting for a tap, when it is missing. */
+    private static boolean fetching = false;
+
+    private void autoFetchModel() {
+        try {
+            if (fetching || ModelHolder.onDisk(this) || ModelHolder.inAssets(this)) return;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+            fetching = true;
+            status.setText("بنزّل الموديل العربي لوحده (١٠٤ ميجا، مرة واحدة)...");
+            startModelDownload();
+        } catch (Throwable ignored) { }
     }
 }

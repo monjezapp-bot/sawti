@@ -26,7 +26,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/stage"
 "$BT/aapt2" compile --dir "$SRC/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$PLAT" --manifest "$SRC/AndroidManifest.xml" \
   --java "$OUT/gen" --min-sdk-version 24 --target-sdk-version 34 -A "$SRC/assets" \
-  --version-code 4 --version-name 1.7.6 --auto-add-overlay "$OUT/res.zip"
+  --version-code 6 --version-name 1.8.1 --auto-add-overlay "$OUT/res.zip"
 javac -encoding UTF-8 -source 1.8 -target 1.8 -nowarn -bootclasspath "$PLAT" \
   -classpath "$PLAT:$LIBS/vosk/classes.jar:$LIBS/jna/classes.jar:$OUT/gen" -d "$OUT/classes" \
   $(find "$SRC/java" "$OUT/gen" -name '*.java')
