@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Teko</string>
+    <string name="acc_desc">Teko بيسمع أوامرك وينفذها على الشاشة: يفتح التطبيقات، يضغط، يكتب، يسحب، يعمل زوم. مفيش نت ومفيش سيرفر — كله على تليفونك.</string>
+</resources>

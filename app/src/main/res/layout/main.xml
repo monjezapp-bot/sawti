@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F4F6F9"
+    android:layoutDirection="rtl">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Teko"
+            android:textColor="#104A8F"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="تحكم في تليفونك بكلامك — كل حاجة جوّه التليفون، من غير نت"
+            android:textColor="#555555"
+            android:textSize="14sp"
+            android:paddingBottom="14dp" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_bg"
+            android:padding="14dp"
+            android:textColor="#222222"
+            android:textSize="15sp"
+            android:lineSpacingExtra="4dp" />
+
+        <Button
+            android:id="@+id/btnAcc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="١) فعّل خدمة التحكم"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnMic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="٢) اسمح بالميكروفون"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnModel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="٣) جهّز الموديل العربي (مرة واحدة)"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnEngine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="اختبار المحرك (بيقول شغال ولا لأ)"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btnKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="٥) مفتاح السحابة (اختياري، للأوامر المعقدة)"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btnLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="٦) سجل اللي طلع برّه"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btnLlm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="٤) استورد موديل التفكير (ملف gguf، مرة واحدة)"
+            android:textSize="16sp" />
+
+        <ProgressBar
+            android:id="@+id/bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnTest"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="🎤 اتكلم دلوقتي"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="أو اكتب الأمر هنا:"
+            android:textColor="#333333"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="مثال: افتح واتساب"
+            android:inputType="text"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnRun"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="نفّذ الأمر المكتوب" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="سجل الأوامر:"
+            android:textColor="#333333"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/log"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_bg"
+            android:padding="12dp"
+            android:textColor="#444444"
+            android:textSize="13sp"
+            android:minHeight="60dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="الأوامر اللي بيفهمها:\n• افتح واتساب / خش على يوتيوب\n• ارجع / الرئيسية / التطبيقات / الإشعارات\n• اضغط على إرسال / دوس على تسجيل\n• اكتب مرحبا\n• اسحب لفوق / لتحت / يمين / شمال\n• كبّر / صغّر / زوم\n• اقرا الشاشة\n• علي الصوت / وطي الصوت\n• واي فاي / بلوتوث / اقفل الشاشة\n\nالزرار الأزرق العايم: دوس عليه واتكلم في أي تطبيق. اسحبه بأصبعك ينزل أو يطلع."
+            android:textColor="#555555"
+            android:textSize="14sp"
+            android:lineSpacingExtra="4dp"
+            android:paddingBottom="30dp" />
+    </LinearLayout>
+</ScrollView>
