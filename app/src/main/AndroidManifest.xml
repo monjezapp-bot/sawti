@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.tarek.sawti"
-    android:versionCode="10"
-    android:versionName="1.7">
+    package="com.tarek.teko"
+    android:versionCode="4"
+    android:versionName="1.7.6">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />

@@ -1,5 +1,4 @@
 set -e
-: "${KEYSTORE_PASS:?set KEYSTORE_PASS to the keystore password}"
 SDK=/tmp/b/sdk; BT=$SDK/build-tools/34.0.0; PLAT=$SDK/platforms/android-34/android.jar
 JAVABIN=/tmp/b/jdk/bin
 SRC=/workspace/sawti/app/src/main
@@ -31,10 +30,14 @@ cp $JNA/jni/armeabi-v7a/libjnidispatch.so $OUT/stage/lib/armeabi-v7a/
 ls -la $OUT/app.apk
 echo "== align/sign =="
 $BT/zipalign -f -p 4 $OUT/app.apk $OUT/aligned.apk
-if [ ! -f /tmp/b/sawti.jks ]; then
-  $JAVABIN/keytool -genkeypair -v -keystore /tmp/b/sawti.jks -alias sawti -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" -dname "CN=Sawti, O=Tarek, C=EG" >/dev/null 2>&1
+# never keep a keystore password in the repo: pass it in, or get a throwaway test key
+KS="${SAWTI_KEYSTORE:-/tmp/b/teko-test.jks}"
+PASS="${SAWTI_STOREPASS:-$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
+if [ ! -f "$KS" ]; then
+  $JAVABIN/keytool -genkeypair -v -keystore "$KS" -alias sawti -keyalg RSA -keysize 2048 -validity 3650 \
+    -storepass "$PASS" -keypass "$PASS" -dname "CN=Teko Test, O=test, C=EG" >/dev/null 2>&1
 fi
-$BT/apksigner sign --ks /tmp/b/sawti.jks --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS --out /tmp/b/sawti.apk $OUT/aligned.apk
+echo "WARNING: test signature only unless SAWTI_KEYSTORE/SAWTI_STOREPASS were set"
+$BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out /tmp/b/sawti.apk $OUT/aligned.apk
 $BT/apksigner verify --print-certs /tmp/b/sawti.apk | head -5
 ls -la /tmp/b/sawti.apk

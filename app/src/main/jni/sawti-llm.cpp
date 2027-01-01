@@ -153,7 +153,13 @@ int main(int argc, char ** argv) {
         auto sparams = llama_sampler_chain_default_params();
         sparams.no_perf = true;
         llama_sampler * smpl = llama_sampler_chain_init(sparams);
-        llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+        // a small amount of sampling beats pure greedy here: greedy loops on short Arabic answers
+        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.9f, 1));
+        llama_sampler_chain_add(smpl, llama_sampler_init_temp(0.0f));
+        llama_sampler_chain_add(smpl, llama_sampler_init_penalties(
+                llama_vocab_n_tokens(vocab), 64, 1.1f, 0.0f, 0.0f));
+        llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
         llama_batch_ext * batch = llama_batch_ext_init(ctx);
 
@@ -188,7 +194,12 @@ int main(int argc, char ** argv) {
             if (n < 0) {
                 break;
             }
-            fwrite(buf, 1, n, stdout);
+            std::string piece(buf, n);
+            if (piece.find("<|im_end|>") != std::string::npos ||
+                piece.find("<|im_start|>") != std::string::npos) {
+                break;
+            }
+            fwrite(piece.data(), 1, piece.size(), stdout);
             fflush(stdout);
 
             llama_batch_ext_clear(batch);

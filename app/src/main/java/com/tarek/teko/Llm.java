@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.content.Context;
 import android.os.Build;
@@ -221,16 +221,37 @@ final class Llm {
     String selfTest() {
         try {
             if (!hasModel(app)) {
-                return "لا يوجد موديل: " + modelFile(app).getAbsolutePath();
+                return "لا يوجد موديل. المتوقع في: " + modelFile(app).getAbsolutePath() + "\n" + folderReport();
             }
             if (!start(0)) {
                 return "المحرك لم يبدأ. " + (lastError.isEmpty() ? "الملف التنفيذي مش موجود" : lastError);
             }
-            String out = ask("قل كلمة: تم", 60000L);
+            String probe = "<|im_start|>system\nرد بكلمة واحدة بس، من غير أي شرح.<|im_end|>\n"
+                    + "<|im_start|>user\nقول كلمة: تم<|im_end|>\n<|im_start|>assistant\n";
+            String out = ask(probe, 120000L);
             return out.isEmpty() ? "المحرك اشتغل بس ماردّش" : "المحرك شغال: " + out;
         } catch (Throwable t) {
             return "فشل: " + t.getClass().getSimpleName() + " " + t.getMessage();
         }
+    }
+
+    /** What is actually inside the model folder: sizes of every file, partial downloads included. */
+    String folderReport() {
+        StringBuilder sb = new StringBuilder("اللي في مجلد الموديل:\n");
+        File dir = new File(app.getFilesDir(), "models");
+        File[] files = dir.listFiles();
+        if (files == null || files.length == 0) {
+            sb.append("مفيش أي ملف في ").append(dir.getAbsolutePath());
+        } else {
+            for (File f : files) {
+                sb.append(f.getName()).append(" = ").append(f.length() / (1024 * 1024)).append(" ميجا\n");
+            }
+        }
+        try {
+            android.os.StatFs st = new android.os.StatFs(app.getFilesDir().getAbsolutePath());
+            sb.append("المساحة الفاضية جوه التطبيق: ").append(st.getAvailableBytes() / (1024 * 1024)).append(" ميجا");
+        } catch (Throwable ignored) { }
+        return sb.toString();
     }
 
     String deviceNote() {

@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 /** Arabic command parser: turns what was heard into one action. */
 public class Cmd {

@@ -3,7 +3,6 @@
 # Needs: JDK 17, ANDROID_SDK pointing at a SDK with platforms/android-34 and build-tools/34.0.0,
 # and the vosk + jna aars in libs/.
 set -e
-: "${KEYSTORE_PASS:?set KEYSTORE_PASS to the keystore password}"
 SDK="${ANDROID_SDK:?set ANDROID_SDK}"
 BT="$SDK/build-tools/34.0.0"
 PLAT="$SDK/platforms/android-34/android.jar"
@@ -13,12 +12,21 @@ LIBS=libs
 mkdir -p "$LIBS"
 [ -f "$LIBS/vosk-android.aar" ] || curl -L -o "$LIBS/vosk-android.aar" https://repo1.maven.org/maven2/com/alphacephei/vosk-android/0.3.47/vosk-android-0.3.47.aar
 [ -f "$LIBS/jna.aar" ] || curl -L -o "$LIBS/jna.aar" https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.aar
+# The Arabic speech model is NOT bundled: the app downloads it once (104 MB) or imports a zip.
+# If app/src/main/assets/model-ar exists it is packaged as-is; otherwise the APK is small
+# and the app offers download/import on first run.
+if [ -d app/src/main/assets/model-ar ]; then
+  echo "bundling assets/model-ar into the APK"
+else
+  echo "building without the Arabic model (app will download or import it)"
+fi
+
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/stage"
 (cd "$LIBS" && rm -rf vosk jna && mkdir vosk jna && cd vosk && unzip -qo ../vosk-android.aar && cd ../jna && unzip -qo ../jna.aar)
 "$BT/aapt2" compile --dir "$SRC/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$PLAT" --manifest "$SRC/AndroidManifest.xml" \
   --java "$OUT/gen" --min-sdk-version 24 --target-sdk-version 34 -A "$SRC/assets" \
-  --version-code 10 --version-name 1.7 --auto-add-overlay "$OUT/res.zip"
+  --version-code 4 --version-name 1.7.6 --auto-add-overlay "$OUT/res.zip"
 javac -encoding UTF-8 -source 1.8 -target 1.8 -nowarn -bootclasspath "$PLAT" \
   -classpath "$PLAT:$LIBS/vosk/classes.jar:$LIBS/jna/classes.jar:$OUT/gen" -d "$OUT/classes" \
   $(find "$SRC/java" "$OUT/gen" -name '*.java')
@@ -45,9 +53,33 @@ fi
 (cd "$OUT/dex" && zip -q "../app.apk" classes.dex)
 (cd "$OUT/stage" && zip -qr "../app.apk" lib)
 "$BT/zipalign" -f -p 4 "$OUT/app.apk" "$OUT/aligned.apk"
-[ -f sawti.jks ] || keytool -genkeypair -keystore sawti.jks -alias sawti -keyalg RSA -keysize 2048 \
-  -validity 10000 -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" -dname "CN=Sawti, O=Tarek, C=EG"
-"$BT/apksigner" sign --ks sawti.jks --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
+# Signing. Never keep a keystore or a password in the repository:
+#   SAWTI_KEYSTORE=/path/to/real.jks SAWTI_STOREPASS=... sh build.sh   -> real signing
+#   (nothing set)                                                      -> throwaway test key in /tmp
+if [ -n "$SAWTI_KEYSTORE" ] && [ -f "$SAWTI_KEYSTORE" ]; then
+  KS="$SAWTI_KEYSTORE"
+  : "${SAWTI_STOREPASS:?set SAWTI_STOREPASS with the keystore password}"
+  KS_ALIAS="${SAWTI_ALIAS:-sawti}"
+  echo "signing with $KS"
+else
+  KS="${TMPDIR:-/tmp}/teko-test-$(id -u).jks"
+  KS_ALIAS=sawti
+  # keep one stable test key so successive test builds update in place
+  if [ -f "$KS" ] && [ -f "$KS.pass" ]; then
+    SAWTI_STOREPASS=$(cat "$KS.pass")
+  else
+    SAWTI_STOREPASS=$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
+    printf '%s' "$SAWTI_STOREPASS" > "$KS.pass"
+    rm -f "$KS"
+  fi
+  if [ ! -f "$KS" ]; then
+    keytool -genkeypair -keystore "$KS" -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 \
+      -validity 3650 -storepass "$SAWTI_STOREPASS" -keypass "$SAWTI_STOREPASS" \
+      -dname "CN=Teko Test, O=test, C=EG" >/dev/null 2>&1
+  fi
+  echo "WARNING: test signature only ($KS). Not for delivery."
+fi
+"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$SAWTI_STOREPASS" --key-pass "pass:$SAWTI_STOREPASS" \
   --out "$OUT/sawti.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$OUT/sawti.apk"
 echo "OK -> $OUT/sawti.apk"

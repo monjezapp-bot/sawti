@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.Manifest;
 import android.app.Activity;
@@ -75,10 +75,19 @@ public class VoiceActivity extends Activity implements RecognitionListener {
                     @Override public void run() { startListening(); }
                 });
             }
+            @Override public void onNeedSource() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        hint.setText("الموديل العربي محتاج ينزل مرة واحدة. افتح Teko واضغط ٣.");
+                        h.postDelayed(new Runnable() { public void run() { finish(); } }, 2500);
+                    }
+                });
+            }
             @Override public void onError(String msg) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        hint.setText("الموديل مش جاهز: " + msg + " — افتح التطبيق وجهزه");
+                        hint.setText("الموديل مش جاهز: " + msg + " — افتح Teko وجهزه");
+                        h.postDelayed(new Runnable() { public void run() { finish(); } }, 3000);
                     }
                 });
             }
@@ -132,8 +141,30 @@ public class VoiceActivity extends Activity implements RecognitionListener {
             res = "خدمة التحكم مقفولة. افتح تطبيق صوتي وفعّل خدمة التحكم من إعدادات إمكانية الوصول.";
             hint.setText(res);
         } else {
+            // the model may take many seconds: keep this card open and show the answer here
+            VoiceService.setSink(new VoiceService.ResultSink() {
+                @Override public void onResult(final String text) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (isFinishing()) return;
+                            hint.setText(text);
+                            heard.setText(last);
+                            h.postDelayed(new Runnable() { public void run() { finish(); } }, 3000);
+                        }
+                    });
+                }
+            });
             res = svc.run(said);
             hint.setText(res);
+        }
+        if (res != null && res.startsWith("بفكر")) {
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    VoiceService.setSink(null);
+                    if (!isFinishing()) finish();
+                }
+            }, 150000);
+            return;
         }
         h.postDelayed(new Runnable() { public void run() { finish(); } }, 1400);
     }

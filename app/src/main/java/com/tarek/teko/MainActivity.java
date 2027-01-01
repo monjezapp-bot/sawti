@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.Manifest;
 import android.app.Activity;
@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private ProgressBar bar;
     private Button btnAcc, btnMic, btnModel, btnTest, btnRun, btnLlm, btnKey, btnLog, btnEngine;
     private static final int REQ_LLM = 4242;
+    private static final int REQ_AR_ZIP = 4343;
     private static final StringBuilder LOG = new StringBuilder();
 
     public static void log(String s) {
@@ -128,7 +129,10 @@ public class MainActivity extends Activity {
                 ? "✔ موديل التفكير مستورد"
                 : "✘ موديل التفكير مش مستورد — اضغط ٤ (الأوامر العادية شغالة من غيره)").append("\n");
         sb.append(Cloud.hasKey(this) ? "✔ مفتاح السحابة محفوظ" : "• السحابة مش مفعّلة (اختياري)").append("\n");
-        sb.append("العربي أوفلاين، مفيش سيرفر.");
+        if (importNote != null && !importNote.isEmpty()) {
+            sb.append("\n").append(importNote);
+        }
+        sb.append("\nالعربي أوفلاين، مفيش سيرفر.");
         status.setText(sb.toString());
         btnAcc.setEnabled(!a);
         btnMic.setEnabled(!mic);
@@ -168,11 +172,21 @@ public class MainActivity extends Activity {
                     }
                 });
             }
+            @Override public void onNeedSource() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        bar.setVisibility(View.GONE);
+                        btnModel.setEnabled(true);
+                        btnModel.setText("٣) نزّل الموديل العربي");
+                        askModelSource();
+                    }
+                });
+            }
             @Override public void onError(final String msg) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         bar.setVisibility(View.GONE);
-                        btnModel.setText("٣) جهّز الموديل العربي");
+                        btnModel.setText("٣) نزّل الموديل العربي");
                         btnModel.setEnabled(true);
                         status.setText("الموديل فشل: " + msg);
                     }
@@ -209,72 +223,159 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------- model import (survives screen changes, always reports back) ----------
+
+    private static volatile String importNote = "";
+    private static volatile boolean importing = false;
+
+    private void setImportNote(String s) {
+        importNote = s;
+        runOnUiThread(new Runnable() {
+            public void run() { refresh(); }
+        });
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_AR_ZIP) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                final Uri zipUri = data.getData();
+                status.setText("بستورد ملف الموديل...");
+                bar.setVisibility(View.VISIBLE);
+                new Thread(new Runnable() {
+                    public void run() {
+                        ModelFetch.importFromUri(MainActivity.this, zipUri, new ModelFetch.Cb() {
+                            @Override public void onProgress(final int stage, final int pct, final String note) {
+                                runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        bar.setProgress(pct);
+                                        status.setText("استيراد: " + pct + "% " + note);
+                                    }
+                                });
+                            }
+                            @Override public void onDone() {
+                                runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        bar.setVisibility(View.GONE);
+                                        status.setText("الموديل العربي اتحط من الملف.");
+                                        prepModel();
+                                    }
+                                });
+                            }
+                            @Override public void onError(final String msg) {
+                                runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        bar.setVisibility(View.GONE);
+                                        status.setText("استيراد الموديل فشل: " + msg);
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }, "teko-ar-import").start();
+            }
+            return;
+        }
         if (req != REQ_LLM || res != RESULT_OK || data == null || data.getData() == null) return;
         final Uri uri = data.getData();
         final long size = sizeOf(uri);
-        try {
-            android.os.StatFs st = new android.os.StatFs(getFilesDir().getAbsolutePath());
-            long free = st.getAvailableBytes();
-            long need = (size > 0 ? size : 1200L * 1024 * 1024) + 300L * 1024 * 1024;
-            if (free < need) {
-                status.setText("المساحة مش كفاية: فاضي " + (free / (1024 * 1024)) + " ميجا، ومحتاج "
-                        + (need / (1024 * 1024)) + " ميجا. فضّي شوية وجرب تاني.");
-                return;
-            }
-        } catch (Throwable ignored) { }
+
         if (size > 0 && size < 300L * 1024 * 1024) {
-            status.setText("الملف ده صغير أوي (" + (size / (1024 * 1024)) + " ميجا). ده مش ملف موديل.");
+            setImportNote("الملف ده صغير أوي (" + (size / (1024 * 1024)) + " ميجا). ده مش ملف موديل.");
             return;
         }
-        btnLlm.setEnabled(false);
-        btnLlm.setText("بستورد...");
+        long free = 0;
+        try {
+            android.os.StatFs st = new android.os.StatFs(getFilesDir().getAbsolutePath());
+            free = st.getAvailableBytes();
+        } catch (Throwable ignored) { }
+        long need = (size > 0 ? size : 1200L * 1024 * 1024) + 300L * 1024 * 1024;
+        if (free > 0 && free < need) {
+            setImportNote("المساحة مش كفاية: فاضي " + (free / (1024 * 1024)) + " ميجا، ومحتاج "
+                    + (need / (1024 * 1024)) + " ميجا.");
+            return;
+        }
+
+        importing = true;
+        setImportNote("بستورد الموديل... ٠%");
         new Thread(new Runnable() {
             public void run() {
-                String msg;
+                File dir = new File(getFilesDir(), "models");
+                File out = new File(dir, Llm.MODEL_NAME);
+                File tmp = new File(dir, Llm.MODEL_NAME + ".part");
                 try {
-                    File dir = new File(getFilesDir(), "models");
-                    if (!dir.exists()) dir.mkdirs();
-                    File out = new File(dir, Llm.MODEL_NAME);
-                    File tmp = new File(dir, Llm.MODEL_NAME + ".part");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        setImportNote("مش قادر أعمل مجلد الموديل: " + dir.getAbsolutePath());
+                        importing = false;
+                        return;
+                    }
                     InputStream in = getContentResolver().openInputStream(uri);
+                    if (in == null) {
+                        setImportNote("مش قادر أقرا الملف المختار");
+                        importing = false;
+                        return;
+                    }
                     FileOutputStream os = new FileOutputStream(tmp);
-                    byte[] buf = new byte[256 * 1024];
+                    byte[] buf = new byte[512 * 1024];
                     long done = 0;
                     int n;
+                    int lastPct = -1;
                     while ((n = in.read(buf)) > 0) {
                         os.write(buf, 0, n);
                         done += n;
-                        if (size > 0) {
-                            final int pct = (int) (done * 1000 / size);
+                        int pct = size > 0 ? (int) (done * 100 / size) : -1;
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            final int p = pct;
+                            final long d = done;
                             runOnUiThread(new Runnable() {
-                                public void run() { bar.setProgress(pct / 10); }
+                                public void run() {
+                                    bar.setProgress(p < 0 ? 0 : p);
+                                    status.setText("بستورد الموديل... " + (d / (1024 * 1024)) + " ميجا"
+                                            + (p >= 0 ? " (" + p + "%)" : ""));
+                                }
                             });
                         }
                     }
+                    os.flush();
                     os.close();
                     in.close();
+
+                    // a gguf file starts with the four bytes "GGUF"
+                    if (!isGguf(tmp)) {
+                        tmp.delete();
+                        setImportNote("الملف ده مش موديل gguf سليم (البصمة غلط). نزّله تاني من اللينك.");
+                        importing = false;
+                        return;
+                    }
+                    if (out.exists()) out.delete();
                     if (!tmp.renameTo(out)) {
-                        msg = "مش قادر أحفظ الموديل";
-                    } else {
-                        msg = "الموديل جاهز: " + (out.length() / (1024 * 1024)) + " ميجا";
+                        setImportNote("نقل الملف فشل. الملف اتنزل في: " + tmp.getAbsolutePath());
+                        importing = false;
+                        return;
                     }
+                    long got = out.length();
+                    setImportNote("الموديل جاهز: " + (got / (1024 * 1024)) + " ميجا في " + out.getAbsolutePath());
                 } catch (Throwable t) {
-                    msg = "الاستيراد فشل: " + t.getClass().getSimpleName();
+                    setImportNote("الاستيراد وقف: " + t.getClass().getSimpleName() + " " + t.getMessage()
+                            + ". الملف الناقص في: " + tmp.getAbsolutePath());
                 }
-                final String m = msg;
-                runOnUiThread(new Runnable() {
-                    public void run() {
-                        status.setText(m);
-                        btnLlm.setEnabled(true);
-                        refreshLlmButton();
-                        refresh();
-                    }
-                });
+                importing = false;
             }
         }, "teko-import").start();
+    }
+
+    private boolean isGguf(File f) {
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            byte[] head = new byte[4];
+            int r = in.read(head);
+            in.close();
+            return r == 4 && head[0] == 'G' && head[1] == 'G' && head[2] == 'U' && head[3] == 'F';
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private long sizeOf(Uri uri) {
@@ -344,5 +445,84 @@ public class MainActivity extends Activity {
                 });
             }
         }, "teko-selftest").start();
+    }
+
+    // ---------- Arabic speech model: download once, or import a zip ----------
+
+    private void askModelSource() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("الموديل العربي مش متجهز")
+                .setMessage("الموديل محتاج ينزل مرة واحدة (١٠٤ ميجا) ويفك (٣٠٠ ميجا). بعد كده كل حاجة أوفلاين.\n\n"
+                        + "لو نزّلته بنفسك، اختار الاستيراد وحدد ملف الـzip من التنزيلات.")
+                .setPositiveButton("نزّله دلوقتي", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { startModelDownload(); }
+                })
+                .setNeutralButton("استيراد من التنزيلات", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { pickArZip(); }
+                })
+                .setNegativeButton("بعدين", null)
+                .show();
+    }
+
+    private void pickArZip() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_AR_ZIP);
+        } catch (Throwable t) {
+            status.setText("مش قادر أفتح مستكشف الملفات");
+        }
+    }
+
+    private void startModelDownload() {
+        long free = 0;
+        try {
+            android.os.StatFs st = new android.os.StatFs(getFilesDir().getAbsolutePath());
+            free = st.getAvailableBytes();
+        } catch (Throwable ignored) { }
+        if (free > 0 && free < 420L * 1024 * 1024) {
+            status.setText("المساحة مش كفاية: فاضي " + (free / (1024 * 1024)) + " ميجا، ومحتاج ٤٢٠ ميجا على الأقل.");
+            return;
+        }
+        bar.setVisibility(View.VISIBLE);
+        bar.setProgress(0);
+        btnModel.setEnabled(false);
+        btnModel.setText("بنزّل...");
+        new Thread(new Runnable() {
+            public void run() {
+                ModelFetch.download(MainActivity.this, new ModelFetch.Cb() {
+                    @Override public void onProgress(final int stage, final int pct, final String note) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                bar.setProgress(pct);
+                                btnModel.setText(stage == 0 ? "بنزّل... " + pct + "%" : stage == 1 ? "بتأكد..." : "بفك الضغط... " + pct + "%");
+                                status.setText(note);
+                            }
+                        });
+                    }
+                    @Override public void onDone() {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                bar.setVisibility(View.GONE);
+                                btnModel.setEnabled(true);
+                                status.setText("الموديل العربي اتحط. جربه دلوقتي.");
+                                prepModel();
+                            }
+                        });
+                    }
+                    @Override public void onError(final String msg) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                bar.setVisibility(View.GONE);
+                                btnModel.setEnabled(true);
+                                btnModel.setText("٣) نزّل الموديل العربي");
+                                status.setText("تنزيل الموديل فشل: " + msg);
+                            }
+                        });
+                    }
+                });
+            }
+        }, "teko-ar-download").start();
     }
 }

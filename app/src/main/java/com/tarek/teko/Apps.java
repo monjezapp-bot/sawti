@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.content.Context;
 import android.content.Intent;
@@ -44,7 +44,7 @@ public class Apps {
         al("الرسايل", "com.google.android.apps.messaging");
         al("المعرض", "com.google.android.apps.photos");
         al("فوتوغراف", "com.google.android.apps.photos");
-        al("صوتي", "com.tarek.sawti");
+        al("تيكو", "com.tarek.teko");
         al("توجو", "com.togo.rider");
     }
 

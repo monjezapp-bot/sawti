@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.content.Context;
 import android.database.Cursor;

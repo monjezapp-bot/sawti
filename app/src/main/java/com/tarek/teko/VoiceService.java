@@ -1,4 +1,4 @@
-package com.tarek.sawti;
+package com.tarek.teko;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
@@ -39,6 +39,17 @@ import java.util.Locale;
 public class VoiceService extends AccessibilityService {
 
     private static VoiceService INSTANCE;
+
+    /** Lets the listening card stay open and show the answer when the model finishes. */
+    public interface ResultSink {
+        void onResult(String text);
+    }
+
+    private static volatile ResultSink sink;
+
+    public static void setSink(ResultSink s) {
+        sink = s;
+    }
     public static VoiceService get() { return INSTANCE; }
 
     private WindowManager wm;
@@ -562,6 +573,15 @@ public class VoiceService extends AccessibilityService {
                 say(r);
                 toast(r);
                 try { MainActivity.log("قال: " + cleaned + "  ←  " + r); } catch (Throwable t) { }
+                final ResultSink s = sink;
+                sink = null;
+                if (s != null) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            try { s.onResult(r); } catch (Throwable ignored) { }
+                        }
+                    });
+                }
             }
         }, "teko-planner").start();
     }
@@ -619,6 +639,7 @@ public class VoiceService extends AccessibilityService {
         if (raw.isEmpty()) {
             return "الموديل ماردّش في الوقت، جرب تاني.";
         }
+        try { MainActivity.log("رد الموديل: " + (raw.length() > 300 ? raw.substring(0, 300) : raw)); } catch (Throwable t) { }
         Planner.Act act = Planner.parse(raw);
         return execAct(act);
     }
