@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        refresh();
         autoStartListening();
         afterUpdate();
         autoFetchModel();
@@ -127,25 +128,30 @@ public class MainActivity extends Activity {
         boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         boolean model = ModelHolder.ready();
+        boolean arOnDisk = ModelHolder.onDisk(this);
         StringBuilder sb = new StringBuilder();
-        sb.append(a ? "✔ خدمة التحكم شغالة" : "✘ خدمة التحكم مقفولة — اضغط ١").append("\n");
-        sb.append(mic ? "✔ إذن الميكروفون تمام" : "✘ محتاج إذن الميكروفون — اضغط ٢").append("\n");
-        sb.append(model ? "✔ الموديل العربي جاهز" : "✘ الموديل لسه مش متجهز — اضغط ٣").append("\n");
-        sb.append(contacts ? "✔ جهات الاتصال مسموحة" : "✘ محتاج إذن جهات الاتصال (للإرسال بالاسم) — اضغط ٢").append("\n");
-        sb.append(Llm.hasModel(this)
-                ? "✔ موديل التفكير مستورد"
-                : "✘ موديل التفكير مش مستورد — اضغط ٤ (الأوامر العادية شغالة من غيره)").append("\n");
-        sb.append(Cloud.hasKey(this) ? "✔ مفتاح السحابة محفوظ" : "• السحابة مش مفعّلة (اختياري)").append("\n");
-        sb.append(ListenService.isRunning() ? "✔ السماع الدايم شغال (قول «يا تيكو»)" : "✘ السماع الدايم مقفول").append("\n");
+
+        if (!a) {
+            // one line, not a wall of red marks: the app still works without the service
+            sb.append("Teko شغال. خدمة التحكم محتاجة تفعيل مرة واحدة (للضغط جوه التطبيقات وقراءة الشاشة).")
+              .append("\nفتح التطبيقات والإعدادات والصوت شغالين من غيرها.");
+            if (!mic) sb.append("\nومحتاج إذن الميكروفون كمان (اضغط ٢).");
+        } else {
+            sb.append("✔ خدمة التحكم شغالة").append("\n");
+            sb.append(mic ? "✔ الميكروفون تمام" : "✘ محتاج إذن الميكروفون — اضغط ٢").append("\n");
+            sb.append(arOnDisk ? "✔ الموديل العربي جاهز" : "• بنزّل الموديل العربي (مرة واحدة)").append("\n");
+            sb.append(contacts ? "✔ جهات الاتصال مسموحة" : "• جهات الاتصال مش مسموحة (للإرسال بالاسم)").append("\n");
+            sb.append(Llm.hasModel(this) ? "✔ موديل التفكير مستورد" : "• موديل التفكير مش مستورد — اضغط ٤").append("\n");
+            sb.append(ListenService.isRunning() ? "✔ السماع الدايم شغال (قول «يا تيكو»)" : "• السماع الدايم بيجهز...").append("\n");
+        }
         if (importNote != null && !importNote.isEmpty()) {
             sb.append("\n").append(importNote);
         }
-        sb.append("\nالعربي أوفلاين، مفيش سيرفر.");
         status.setText(sb.toString());
         btnAcc.setEnabled(!a);
         btnMic.setEnabled(!mic);
-        btnModel.setEnabled(!model);
-        btnTest.setEnabled(a && mic && model);
+        btnModel.setEnabled(!arOnDisk);
+        btnTest.setEnabled(mic && model);
         if (log != null) log.setText(LOG.toString());
     }
 
@@ -206,14 +212,7 @@ public class MainActivity extends Activity {
     private void runTyped() {
         String t = input.getText().toString().trim();
         if (t.isEmpty()) return;
-        VoiceService svc = VoiceService.get();
-        String res;
-        if (svc == null) {
-            Cmd c = Cmd.parse(t);
-            res = "خدمة التحكم مقفولة — فعّلها الأول. (فهمت الأمر رقم " + c.type + ")";
-        } else {
-            res = svc.run(t);
-        }
+        String res = Runner.run(this, t);
         log("كتب: " + t + "  ←  " + res);
         if (log != null) log.setText(LOG.toString());
     }
@@ -546,7 +545,8 @@ public class MainActivity extends Activity {
         boolean on = !listenWanted();
         Cloud.prefs(this).edit().putBoolean("listen_on", on).apply();
         if (on) {
-            autoStartListening();
+            refresh();
+        autoStartListening();
         afterUpdate();
         autoFetchModel();
         } else {

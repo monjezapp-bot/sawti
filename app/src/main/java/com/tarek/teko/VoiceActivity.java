@@ -138,7 +138,7 @@ public class VoiceActivity extends Activity implements RecognitionListener {
         VoiceService svc = VoiceService.get();
         String res;
         if (svc == null) {
-            res = "خدمة التحكم مقفولة. افتح تطبيق صوتي وفعّل خدمة التحكم من إعدادات إمكانية الوصول.";
+            res = Runner.run(VoiceActivity.this, said);
             hint.setText(res);
         } else {
             // the model may take many seconds: keep this card open and show the answer here

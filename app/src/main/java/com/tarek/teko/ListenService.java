@@ -268,12 +268,7 @@ public class ListenService extends Service implements RecognitionListener {
             public void run() {
                 String result;
                 try {
-                    VoiceService svc = VoiceService.get();
-                    if (svc == null) {
-                        result = "خدمة التحكم مقفولة. افتح Teko وفعّلها.";
-                    } else {
-                        result = svc.run(command);
-                    }
+                    result = Runner.run(ListenService.this, command);
                 } catch (Throwable t) {
                     result = "حصلت مشكلة: " + t.getClass().getSimpleName();
                 }
